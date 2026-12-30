@@ -68,7 +68,9 @@ function custom(options, target, ...sources) {
 					if (typeChecker.isArray(newValue)) {
 						// replace current value with
 						// dereferenced new array
-						target[key] = newValue.slice()
+						target[key] = traverse
+							? dereferenceArray(newValue)
+							: newValue.slice()
 					} else {
 						// replace current value with
 						// possibly referenced: function, class, etc
@@ -81,6 +83,26 @@ function custom(options, target, ...sources) {
 		}
 	}
 	return target
+}
+
+/**
+ * Dereference an array, including any plain objects or arrays nested inside it.
+ * All other value types keep their reference.
+ *
+ * @private
+ * @param {Array} values
+ * @returns {Array} dereferenced array
+ */
+function dereferenceArray(values) {
+	return values.map(function (value) {
+		if (typeChecker.isArray(value)) {
+			return dereferenceArray(value)
+		}
+		if (typeChecker.isPlainObject(value)) {
+			return custom({ traverse: true }, {}, value)
+		}
+		return value
+	})
 }
 
 /**
