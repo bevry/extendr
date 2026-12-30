@@ -256,6 +256,130 @@ kava.suite('extendr', function (suite, test) {
 		check({ suite, test, origin, input, output, values, references })
 	})
 
+	suite('deep array dereferencing', function (suite, test) {
+		test('objects nested in arrays are not shared with the input', function () {
+			const input = { a: [{ b: false }] }
+			const output = extendr.deep({}, input)
+
+			assertHelpers.deepEqual(output, input)
+			assertHelpers.equal(
+				output.a === input.a,
+				false,
+				'the array should be new'
+			)
+			assertHelpers.equal(
+				output.a[0] === input.a[0],
+				false,
+				'the object inside the array should be new'
+			)
+
+			input.a[0].b = true
+			assertHelpers.equal(
+				output.a[0].b,
+				false,
+				'changing the input object should not change the output'
+			)
+		})
+
+		test('arrays nested in arrays are dereferenced', function () {
+			const input = { a: [[{ b: 1 }]] }
+			const output = extendr.deep({}, input)
+
+			assertHelpers.equal(
+				output.a[0] === input.a[0],
+				false,
+				'the inner array should be new'
+			)
+			assertHelpers.equal(
+				output.a[0][0] === input.a[0][0],
+				false,
+				'the object inside the inner array should be new'
+			)
+
+			input.a[0][0].b = 2
+			assertHelpers.equal(
+				output.a[0][0].b,
+				1,
+				'changing the input object should not change the output'
+			)
+		})
+
+		test('deepDefaults and clone dereference arrays too', function () {
+			const input = { a: [{ b: 1 }] }
+			const outputs = [extendr.deepDefaults({}, input), extendr.clone(input)]
+
+			outputs.forEach(function (output, index) {
+				assertHelpers.equal(
+					output.a === input.a,
+					false,
+					`the array should be new (${index})`
+				)
+				assertHelpers.equal(
+					output.a[0] === input.a[0],
+					false,
+					`the object inside the array should be new (${index})`
+				)
+			})
+
+			input.a[0].b = 2
+			outputs.forEach(function (output, index) {
+				assertHelpers.equal(
+					output.a[0].b,
+					1,
+					`changing the input should not change the output (${index})`
+				)
+			})
+		})
+
+		test('non-plain values inside arrays keep their reference', function () {
+			function fn() {
+				return 1
+			}
+			class Box {
+				constructor(value) {
+					this.value = value
+				}
+			}
+			const box = new Box(1)
+			const date = new Date(0)
+			const input = { values: [fn, box, date] }
+			const output = extendr.deep({}, input)
+
+			assertHelpers.equal(output.values.length, 3, 'the array should be copied')
+			assertHelpers.equal(
+				output.values[0],
+				fn,
+				'functions should keep their reference'
+			)
+			assertHelpers.equal(
+				output.values[1],
+				box,
+				'class instances should keep their reference'
+			)
+			assertHelpers.equal(
+				output.values[2],
+				date,
+				'dates should keep their reference'
+			)
+		})
+
+		test('shallow extend still only copies the array itself', function () {
+			const input = { a: [{ b: 1 }] }
+			const output = extendr.extend({}, input)
+
+			assertHelpers.equal(
+				output.a === input.a,
+				false,
+				'the array should be new'
+			)
+			assertHelpers.equal(
+				output.a[0] === input.a[0],
+				true,
+				'the object inside the array should keep its reference'
+			)
+		})
+	})
+
 	test('extend dereference example', function () {
 		const database = {}
 
